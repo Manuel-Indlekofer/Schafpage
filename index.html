@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klick das Schaf!</title>
+<style>
+  :root {
+    --wiese: #8fd16a;
+    --himmel: #bfe6ff;
+    --text: #1f3a12;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+    padding: 1rem;
+    background: linear-gradient(var(--himmel) 0 60%, var(--wiese) 60% 100%);
+    font-family: "Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 9vw, 5rem);
+    color: var(--text);
+    text-align: center;
+    line-height: 1.1;
+  }
+  h1 span {
+    display: inline-block;
+    animation: wackel 0.5s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * -0.08s);
+  }
+  @keyframes wackel {
+    from { transform: translateY(-8px) rotate(-8deg); }
+    to   { transform: translateY(8px)  rotate(8deg); }
+  }
+
+  #schaf {
+    max-width: min(80vw, 420px);
+    max-height: 55vh;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  #schaf:active { transform: scale(0.92); }
+  #schaf.maeh { animation: huepf 0.4s ease-out; }
+  @keyframes huepf {
+    0%   { transform: scale(1); }
+    30%  { transform: scale(1.12) rotate(-4deg); }
+    60%  { transform: scale(0.97) rotate(3deg); }
+    100% { transform: scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    h1 span { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<h1 id="titel" aria-label="Klick das Schaf!">Klick das Schaf!</h1>
+
+<!-- Dein Bild hier als schaf.jpg (oder schaf.png) ins Repo legen -->
+<img id="schaf" src="schaf.png" alt="Das Schaf. Klick drauf!" draggable="false">
+
+<script>
+  // Text in einzelne Buchstaben zerlegen, damit jeder versetzt wackelt
+  const titel = document.getElementById("titel");
+  const text = titel.textContent;
+  titel.textContent = "";
+  [...text].forEach((zeichen, i) => {
+    const s = document.createElement("span");
+    s.textContent = zeichen === " " ? "\u00A0" : zeichen;
+    s.style.setProperty("--i", i);
+    s.setAttribute("aria-hidden", "true");
+    titel.appendChild(s);
+  });
+
+  // Mäh-Sound: nimmt maeh.mp3, falls vorhanden, sonst wird ein Mäh synthetisiert
+  const datei = new Audio("maeh.mp3");
+  let ctx;
+
+  function synthMaeh() {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = ctx.currentTime;
+    const dauer = 1.1;
+
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(330, t);
+    osc.frequency.linearRampToValueAtTime(260, t + dauer);
+
+    // Zittern in der Stimme (typisches Schaf-Meckern)
+    const vib = ctx.createOscillator();
+    const vibGain = ctx.createGain();
+    vib.frequency.value = 28;
+    vibGain.gain.value = 35;
+    vib.connect(vibGain).connect(osc.frequency);
+
+    // Vokal-ähnlicher Filter ("äää")
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(900, t);
+    filter.frequency.linearRampToValueAtTime(1400, t + dauer);
+    filter.Q.value = 4;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1.2, t + 0.08);
+    gain.gain.linearRampToValueAtTime(0, t + dauer);
+
+    osc.connect(filter).connect(gain).connect(ctx.destination);
+    osc.start(t); vib.start(t);
+    osc.stop(t + dauer); vib.stop(t + dauer);
+  }
+
+  function maeh() {
+    datei.currentTime = 0;
+    datei.play().catch(synthMaeh);
+  }
+
+  const schaf = document.getElementById("schaf");
+  schaf.addEventListener("click", () => {
+    maeh();
+    schaf.classList.remove("maeh");
+    void schaf.offsetWidth; // Animation neu starten
+    schaf.classList.add("maeh");
+  });
+</script>
+</body>
+</html>
